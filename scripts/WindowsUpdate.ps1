@@ -1,25 +1,45 @@
 #Requires -RunAsAdministrator
 
 param(
+    [CmdletBinding]
     [Switch]$Auto,
-    [Parameter(Mandatory)][String]$LogFile
+    [Parameter()][String]$LogFile
 )
 
 function Add-LogMessage{
 	param(
-		[Parameter(MandaTory, Position=0)][String]$LogFile,
+		[Parameter(Position=0)][String]$LogFilePath = $Script:LogFile,
 		[Parameter(Mandatory, ValueFromPipeline)][String]$Message
 	)
-	$Date = Get-Date -Format HH:MM:ss
-	"$Date`t$Message" | Out-File $LogFile -Append -Encoding ascii
-    Write-Verbose $Message
+    begin{
+        if(-not $LogFilePath){
+            if($PSCommandPath){
+                $LogFilePath = $PSScriptRoot.Replace('.ps1','.log')
+                $Script:LogFile = $LogFilePath
+            }else{
+                $LogFilePath = "{0}\WindowsUpdate.log" -f (Get-Location).Path
+                $Scrip:LogFile = $LogFilePath
+            }
+        }
+        if(-not (Test-Path -Path $LogFilePath)){
+            New-Item -Path $LogFilePath -ItemType File -Force | Out-Null
+            Write-Verbose "Log file not found. Generated at: $LogFilePath"
+            "{0}`tFile generated: {1}" -f (Get-Date -Format "[dd-mm-yyyy HH:MM:ss]"), $LogFilePath | Out-File -FilePath $LogFilePath -Encoding utf8 -Append
+        }
+    }
+    process{
+        $Date = Get-Date -Format '[dd-mm-yyyy HH:MM:ss]'
+        "{0}`t{1}" -f $Date, $Message | Out-File -FilePath $LogFile -Append -Encoding utf8
+        Write-Verbose $Message
+    }
 
 	<#
         .SYNOPSIS
         Add Message to LogFile.
 
         .DESCRIPTION
-        Adds timestamp and Message to LogFile.
+        Will create a log file if no corresponding file is detected.
+        It will then add the message given directly or through pipe to the file with a timestamp.
     #>
 }
 
